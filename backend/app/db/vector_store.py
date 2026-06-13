@@ -20,8 +20,6 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-
 from app.core.config import get_settings
 from app.core.logging import get_logger
 
@@ -133,6 +131,7 @@ class FAISSVectorStore(BaseVectorStore):
             vid_map.append(vector_id)
 
         if vectors:
+            import numpy as np
             mat = np.array(vectors, dtype=np.float32)
             # Normalise for cosine similarity (Inner Product on normalised = cosine)
             faiss.normalize_L2(mat)
@@ -151,6 +150,7 @@ class FAISSVectorStore(BaseVectorStore):
         filters: dict | None = None,
     ) -> list[dict[str, Any]]:
         import faiss
+        import numpy as np
 
         # Hard ceiling from plan
         top_k = min(top_k, settings.max_top_k)

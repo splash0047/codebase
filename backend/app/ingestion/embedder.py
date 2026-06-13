@@ -36,7 +36,8 @@ _openai_client: AsyncOpenAI | None = None
 def get_openai_client() -> AsyncOpenAI:
     global _openai_client
     if _openai_client is None:
-        if settings.gemini_api_key and not settings.openai_api_key:
+        use_gemini = bool(settings.gemini_api_key and (not settings.openai_api_key or settings.openai_api_key == "your_openai_api_key_here"))
+        if use_gemini:
             _openai_client = AsyncOpenAI(
                 api_key=settings.gemini_api_key,
                 base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
@@ -59,8 +60,9 @@ async def _embed_batch(texts: list[str]) -> list[list[float]]:
     client   = get_openai_client()
     
     # Auto-swap to Gemini embedding model if using Gemini
+    use_gemini = bool(settings.gemini_api_key and (not settings.openai_api_key or settings.openai_api_key == "your_openai_api_key_here"))
     model = settings.embedding_model
-    if settings.gemini_api_key and not settings.openai_api_key and model == "text-embedding-3-small":
+    if use_gemini and model == "text-embedding-3-small":
         model = "text-embedding-004"
         
     response = await client.embeddings.create(
