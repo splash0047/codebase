@@ -26,12 +26,13 @@ async def load_known_hashes(db: AsyncSession, file_id: str) -> dict[str, str]:
     """Load existing chunk_hashes from Postgres for a file (incremental re-embed)."""
     result = await db.execute(
         select(Embedding.vector_id, Embedding.chunk_hash, Embedding.chunk_type,
-               Embedding.symbol_name, Embedding.file_id)
+               Embedding.symbol_name, Embedding.file_id, File.path.label("file_path"))
+        .join(File, File.id == Embedding.file_id)
         .where(Embedding.file_id == file_id)   # type: ignore[arg-type]
     )
     rows = result.all()
     return {
-        f"{r.symbol_name}::{r.chunk_type}": r.chunk_hash
+        f"{r.file_path}::{r.symbol_name}::{r.chunk_type.value}": r.chunk_hash
         for r in rows if r.chunk_hash
     }
 

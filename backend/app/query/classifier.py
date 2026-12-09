@@ -159,6 +159,12 @@ class QueryClassifier:
             QueryIntent.SEMANTIC:    self._score(normalised, SEMANTIC_SIGNALS),
         }
 
+        # "What does X depend on?" is a dependency question. Its generic
+        # opening must not compete with its more specific dependency signal.
+        if scores[QueryIntent.DEPENDENCY]:
+            semantic_text = re.sub(r"\bwhat does\b", "", normalised)
+            scores[QueryIntent.SEMANTIC] = self._score(semantic_text, SEMANTIC_SIGNALS)
+
         best_intent = max(scores, key=lambda k: scores[k])
         best_score  = scores[best_intent]
 

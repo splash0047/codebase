@@ -8,7 +8,7 @@ import hashlib
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, HttpUrl
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -124,7 +124,7 @@ async def submit_repository(
     "/repository/{repo_id}/status",
     summary="Get ingestion status and coverage for a repository",
 )
-async def get_ingestion_status(repo_id: str):
+async def get_ingestion_status(repo_id: uuid.UUID):
     """
     Returns the current ingestion status and coverage percentage.
     The UI uses this to show 'Coverage: 23% ⚠️ Results may be incomplete'.
@@ -132,7 +132,7 @@ async def get_ingestion_status(repo_id: str):
     from sqlalchemy import select
     async with get_db() as db:
         result = await db.execute(
-            select(Repository).where(Repository.id == uuid.UUID(repo_id))
+            select(Repository).where(Repository.id == repo_id)
         )
         repo = result.scalar_one_or_none()
         if not repo:
@@ -156,6 +156,7 @@ async def get_ingestion_status(repo_id: str):
     summary="GitHub push webhook handler",
 )
 async def github_webhook(
+    request: Request,
     payload: dict,
     x_hub_signature_256: Annotated[str | None, Header()] = None,
 ):
@@ -164,11 +165,12 @@ async def github_webhook(
     for changed files only.
     """
     # Verify webhook signature
+    if not settings.github_webhook_secret:
+        raise HTTPException(status_code=503, detail="GitHub webhook secret is not configured")
     if settings.github_webhook_secret:
         if not x_hub_signature_256:
             raise HTTPException(status_code=401, detail="Missing signature header")
-        import json
-        body = json.dumps(payload).encode()
+        body = await request.body()
         expected = "sha256=" + hmac.new(
             settings.github_webhook_secret.encode(), body, hashlib.sha256
         ).hexdigest()
