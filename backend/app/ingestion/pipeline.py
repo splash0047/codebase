@@ -126,6 +126,8 @@ class IngestionPipeline:
             return {"path": path, "status": "skipped"}
 
         parsed = parse_file(path, content)
+        if parsed.parse_errors:
+            raise ValueError("Cannot index file: " + "; ".join(parsed.parse_errors))
         language = parsed.language or "unknown"
 
         file_obj = await self._get_or_create_file(path, language, len(content.encode()))
@@ -214,8 +216,10 @@ class IngestionPipeline:
             try:
                 r = await self.ingest_file(path, content, priority=_is_entry_point(path))
                 results.append(r)
-                if r.get("status") != "skipped":
+                if r.get("status") in ("skipped", IngestionStatus.COMPLETE):
                     done += 1
+                else:
+                    errors += 1
             except Exception as exc:
                 errors += 1
                 logger.error(
@@ -237,7 +241,8 @@ class IngestionPipeline:
             IngestionStatus.COMPLETE if errors == 0
             else IngestionStatus.PARTIAL
         )
-        await self._mark_repo(final_status, 100.0 if errors == 0 else None)
+        coverage = round((done / total) * 100, 1) if total else 0.0
+        await self._mark_repo(final_status, coverage)
 
         logger.info(
             "ingestion_complete",

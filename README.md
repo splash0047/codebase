@@ -63,7 +63,7 @@ Repository → Webhook / API
       ↓
   [Celery Worker]
       ↓
-  AST Parser (Tree-sitter)
+  Python AST Parser (stdlib ast)
       ↓
   ┌─────────────────────────────┐
   │  Neo4j Graph Builder        │  ← CALLS, EXTENDS, DEFINED_IN edges
@@ -82,10 +82,10 @@ Repository → Webhook / API
 
 | Phase | Status | Description |
 |-------|--------|-------------|
-| **Phase 1** | ✅ Complete | Data Ingestion, AST Parsing, Neo4j Graph |
+| **Phase 1** | Prototype | Python AST parsing and ingestion; Neo4j graph integration requires live services |
 | **Phase 2** | ✅ Complete | Chunking, Embeddings, Vector Store |
-| **Phase 3** | 🔄 Next | Query Engine (RAG + Graph), Intent Classification |
-| **Phase 4** | ⏳ Planned | React UI, Graph Visualization |
+| **Phase 3** | Prototype | Query engine, intent classification and ranking code present |
+| **Phase 4** | Prototype | React UI and graph components present; integration validation pending |
 | **Phase 5** | ⏳ Planned | Observability, Pinecone upgrade, Benchmarks |
 | **Phase 6** | ⏳ Future | Multi-hop reasoning, Diff Graph, Code Smell Detection |
 
@@ -124,3 +124,25 @@ pytest tests/ -v
 - **Hard Limits**: All traversal/node/token ceilings are absolute — no exceptions
 - **Low Importance**: Helper nodes are never deleted — just flagged for UI filtering
 - **Time Decay**: `usage_weight *= exp(-0.693 * days / half_life)` prevents popular code from permanently dominating
+
+## Verified scope and offline checks
+
+The parser supports Python (`.py` and `.pyi`) using the standard-library `ast`
+module. It extracts top-level functions, classes and methods, imports, module
+variables, signatures and syntactic call references without executing source.
+Other languages and invalid Python return explicit parse errors and are not
+counted as successfully indexed. Tree-sitter grammars remain dependencies but
+multi-language extraction is not implemented by this parser. Dynamic dispatch,
+nested definitions and cross-file symbol resolution are not fully resolved.
+
+GitHub webhooks require `GITHUB_WEBHOOK_SECRET` and verify the original HTTP body
+bytes. An unset secret disables webhook dispatch with HTTP 503.
+
+```bash
+cd backend
+pip install -r requirements-test.txt
+python -m pytest tests/ -q
+```
+
+The offline tests use mocks for services. Running the full application still
+requires PostgreSQL, Neo4j, Redis, a Celery worker and embedding credentials.

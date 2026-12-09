@@ -91,7 +91,7 @@ class EmbeddingService:
         self.known_hashes: dict[str, str] = known_hashes or {}
 
     def _chunk_key(self, chunk: CodeChunk) -> str:
-        return f"{chunk.file_path}::{chunk.symbol_name}::{chunk.chunk_type}"
+        return f"{chunk.file_path}::{chunk.symbol_name}::{chunk.chunk_type.value}"
 
     def _needs_reembed(self, chunk: CodeChunk) -> bool:
         """Return True if the chunk is new or its hash has changed."""
